@@ -15,16 +15,20 @@ func (cfg *apiConfig) handlerThumbnailGet(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	tn, ok := videoThumbnails[videoID]
-	if !ok {
+	tn, err := cfg.db.GetVideo(videoID)
+	if err != nil {
 		respondWithError(w, http.StatusNotFound, "Thumbnail not found", nil)
 		return
 	}
 
-	w.Header().Set("Content-Type", tn.mediaType)
-	w.Header().Set("Content-Length", fmt.Sprintf("%d", len(tn.data)))
+	var imageMediaType string
+	var imgBase64Str string
+	fmt.Sscanf(*tn.ThumbnailURL, "data:%s;base64,%s", &imageMediaType, &imgBase64Str)
 
-	_, err = w.Write(tn.data)
+	w.Header().Set("Content-Type", imageMediaType)
+	w.Header().Set("Content-Length", fmt.Sprintf("%d", len(imgBase64Str)))
+
+	_, err = w.Write([]byte(imgBase64Str))
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Error writing response", err)
 		return
