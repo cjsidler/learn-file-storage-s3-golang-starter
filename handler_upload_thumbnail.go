@@ -45,12 +45,20 @@ func (cfg *apiConfig) handlerUploadThumbnail(w http.ResponseWriter, r *http.Requ
 	defer file.Close()
 
 	contentType := header.Header.Get("Content-Type")
-	imageExtensions, err := mime.ExtensionsByType(contentType)
-	if err != nil || len(imageExtensions) == 0 {
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	if err != nil {
 		respondWithError(w, http.StatusBadRequest, "Unable to parse content type header", err)
 	}
-
-	fmt.Println(imageExtensions)
+	var imageExtension string
+	switch mediaType {
+	case "image/png":
+		imageExtension = "png"
+	case "image/jpeg":
+		imageExtension = "jpg"
+	default:
+		respondWithError(w, http.StatusBadRequest, "Invalid Content-Type header", err)
+		return
+	}
 
 	imageData, err := io.ReadAll(file)
 	if err != nil {
@@ -65,7 +73,7 @@ func (cfg *apiConfig) handlerUploadThumbnail(w http.ResponseWriter, r *http.Requ
 
 	// encode the image data to a string and store in the ThumbnailURL
 	// create a new file  at the path: /assets/<videoID>.<file_extension>
-	imageRelPath := fmt.Sprintf("/%s.%s", videoID, imageExtensions[0])
+	imageRelPath := fmt.Sprintf("/%s.%s", videoID, imageExtension)
 	imageFullFilePath := filepath.Join(cfg.assetsRoot, imageRelPath)
 	imageFile, err := os.Create(imageFullFilePath)
 	if err != nil {
@@ -81,7 +89,7 @@ func (cfg *apiConfig) handlerUploadThumbnail(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	thumbnailURL := fmt.Sprintf("http://localhost:%s/assets/%s.%s", cfg.port, videoID, imageExtensions[0])
+	thumbnailURL := fmt.Sprintf("http://localhost:%s/assets/%s.%s", cfg.port, videoID, imageExtension)
 	video.ThumbnailURL = &thumbnailURL
 
 	err = cfg.db.UpdateVideo(video)
