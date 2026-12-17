@@ -1,10 +1,13 @@
 package main
 
 import (
-	"encoding/base64"
+	"bytes"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
+	"os"
+	"path/filepath"
 
 	"github.com/bootdotdev/learn-file-storage-s3-golang-starter/internal/auth"
 	"github.com/google/uuid"
@@ -41,7 +44,13 @@ func (cfg *apiConfig) handlerUploadThumbnail(w http.ResponseWriter, r *http.Requ
 	}
 	defer file.Close()
 
-	imageMediaType := header.Header.Get("Content-Type")
+	contentType := header.Header.Get("Content-Type")
+	imageExtensions, err := mime.ExtensionsByType(contentType)
+	if err != nil || len(imageExtensions) == 0 {
+		respondWithError(w, http.StatusBadRequest, "Unable to parse content type header", err)
+	}
+
+	fmt.Println(imageExtensions)
 
 	imageData, err := io.ReadAll(file)
 	if err != nil {
@@ -55,8 +64,24 @@ func (cfg *apiConfig) handlerUploadThumbnail(w http.ResponseWriter, r *http.Requ
 	}
 
 	// encode the image data to a string and store in the ThumbnailURL
-	imgBase64Str := base64.StdEncoding.EncodeToString(imageData)
-	thumbnailURL := fmt.Sprintf("data:%s;base64,%s", imageMediaType, imgBase64Str)
+	// create a new file  at the path: /assets/<videoID>.<file_extension>
+	imageRelPath := fmt.Sprintf("/%s.%s", videoID, imageExtensions[0])
+	imageFullFilePath := filepath.Join(cfg.assetsRoot, imageRelPath)
+	imageFile, err := os.Create(imageFullFilePath)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Unable to create file", err)
+		return
+	}
+
+	// copy image data to new file
+	reader := bytes.NewReader(imageData)
+	_, err = io.Copy(imageFile, reader)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Unable to write to file", err)
+		return
+	}
+
+	thumbnailURL := fmt.Sprintf("http://localhost:%s/assets/%s.%s", cfg.port, videoID, imageExtensions[0])
 	video.ThumbnailURL = &thumbnailURL
 
 	err = cfg.db.UpdateVideo(video)
