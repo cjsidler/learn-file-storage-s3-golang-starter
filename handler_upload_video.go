@@ -1,8 +1,10 @@
 package main
 
 import (
+	"io"
 	"mime"
 	"net/http"
+	"os"
 
 	"github.com/bootdotdev/learn-file-storage-s3-golang-starter/internal/auth"
 	"github.com/google/uuid"
@@ -42,7 +44,23 @@ func (cfg *apiConfig) handlerUploadVideo(w http.ResponseWriter, r *http.Request)
 		respondWithError(w, http.StatusBadRequest, "Error parsing media type. Video must be of type video/mp4", err)
 	}
 
-	// todo - save uploaded file to a temp file on disk
+	// save uploaded file to a temp file on disk
+	tempFileName := "tubely-upload.mp4"
+	tempFile, err := os.CreateTemp("", tempFileName)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Error creating temp file", err)
+	}
+	defer os.Remove(tempFileName)
+	defer tempFile.Close()
+	_, err = io.Copy(tempFile, videoFile)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Error saving video data to temp file", err)
+	}
+	_, err = tempFile.Seek(0, io.SeekStart)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Error seeking to start of file", err)
+	}
+
 	// todo - upload file to S3
 	// todo - save video's URL to the video metadata in db
 
