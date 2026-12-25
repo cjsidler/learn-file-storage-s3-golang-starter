@@ -77,6 +77,10 @@ func (cfg *apiConfig) handlerUploadVideo(w http.ResponseWriter, r *http.Request)
 		respondWithError(w, http.StatusInternalServerError, "Error uploading file to S3", err)
 	}
 
-	// todo - save video's URL to the video metadata in db
-
+	// save video's URL to the video metadata in db
+	video.VideoURL = &fileName
+	err = cfg.db.UpdateVideo(video)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Error updating video file metadata in database", err)
+	}
 }
